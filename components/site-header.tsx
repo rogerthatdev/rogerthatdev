@@ -1,7 +1,8 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { siteConfig } from "@/lib/site-config";
 
-export function SiteHeader({ active }: { active: "home" | "blog" }) {
+export function SiteHeader({ active }: { active: "home" | "blog" | "rel" }) {
   return (
     <header className="border-b border-slate-200">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
@@ -14,7 +15,25 @@ export function SiteHeader({ active }: { active: "home" | "blog" }) {
           </span>
         </Link>
         <span className="font-mono text-xs tracking-wide text-slate-500">
-          {siteConfig.statusBadge}
+          {siteConfig.statusBadge.map((segment, i) => (
+            <Fragment key={segment.label}>
+              {i > 0 && " / "}
+              {segment.href ? (
+                <Link
+                  href={segment.href}
+                  className={
+                    active === "rel" && segment.href === "/rel"
+                      ? "text-slate-900 underline underline-offset-4"
+                      : "hover:text-slate-900 hover:underline underline-offset-4"
+                  }
+                >
+                  {segment.label}
+                </Link>
+              ) : (
+                segment.label
+              )}
+            </Fragment>
+          ))}
         </span>
       </div>
       <nav className="border-t border-slate-200">
