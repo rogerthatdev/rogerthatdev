@@ -9,7 +9,6 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "firebase-admin": "^14.3.0",
     "gray-matter": "^4.0.3",
     "marked": "^18.0.12",
     "next": "^16.3.3",
