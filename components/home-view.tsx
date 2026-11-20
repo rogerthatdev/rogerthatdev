@@ -7,24 +7,23 @@ import { estimateReadMinutes, formatIsoDate } from "@/lib/format";
 import { siteConfig } from "@/lib/site-config";
 
 /** Shared layout for the home page and tag-filtered variants (e.g. `/rel`).
- *  When `tag` is set, only posts carrying that tag (case-insensitive) are
- *  listed, and all of them are shown rather than the five most recent. */
+ *  Lists every published post, or only those carrying `tag`
+ *  (case-insensitive) when it is set. */
 export async function HomeView({
   active,
   tag,
-  heading = "Recent Writing",
+  heading = "Writing",
 }: {
   active: "home" | "rel";
   tag?: string;
   heading?: string;
 }) {
   const publishedPosts = await getAllPosts();
-  const allPosts = tag
+  const posts = tag
     ? publishedPosts.filter((post) =>
         post.tags.some((t) => t.toLowerCase() === tag.toLowerCase()),
       )
     : publishedPosts;
-  const recentPosts = tag ? allPosts : allPosts.slice(0, 5);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -63,23 +62,17 @@ export async function HomeView({
         <section>
           <div className="mb-6 flex items-baseline justify-between">
             <h2 className="font-mono text-xs uppercase tracking-wide text-slate-500">
-              {heading} ({allPosts.length})
+              {heading} ({posts.length})
             </h2>
-            <Link
-              href="/blog"
-              className="font-mono text-xs text-slate-500 hover:text-slate-900"
-            >
-              Explore all essays &amp; articles -&gt;
-            </Link>
           </div>
 
-          {recentPosts.length === 0 ? (
+          {posts.length === 0 ? (
             <p className="border-t border-slate-200 py-8 text-sm text-slate-500">
               No published posts yet.
             </p>
           ) : (
             <ol className="divide-y divide-slate-200 border-t border-slate-200">
-              {recentPosts.map((post, index) => (
+              {posts.map((post, index) => (
                 <li key={post.slug} className="py-6">
                   <p className="font-mono text-xs text-slate-500">
                     {formatIsoDate(post.date)} ·{" "}

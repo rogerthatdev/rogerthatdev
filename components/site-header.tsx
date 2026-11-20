@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import Link from "next/link";
 import { siteConfig } from "@/lib/site-config";
 
-export function SiteHeader({ active }: { active: "home" | "blog" | "rel" }) {
+export function SiteHeader({ active }: { active?: "home" | "rel" }) {
   return (
     <header className="border-b border-slate-200">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
@@ -47,16 +47,6 @@ export function SiteHeader({ active }: { active: "home" | "blog" | "rel" }) {
             }
           >
             Home
-          </Link>
-          <Link
-            href="/blog"
-            className={
-              active === "blog"
-                ? "text-slate-900 underline underline-offset-4"
-                : "text-slate-500 hover:text-slate-900"
-            }
-          >
-            Blog
           </Link>
           <a
             href={siteConfig.github}
