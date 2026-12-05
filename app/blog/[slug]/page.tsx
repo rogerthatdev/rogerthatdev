@@ -10,10 +10,10 @@ export async function generateStaticParams() {
   return slugs.map((slug) => ({ slug }));
 }
 
-function BackToBlogLink() {
+function BackLink() {
   return (
     <Link
-      href="/blog"
+      href="/"
       className="inline-flex items-center gap-2 font-mono text-xs text-slate-500 hover:text-slate-900"
     >
       <span aria-hidden>←</span> go back
@@ -33,7 +33,7 @@ export default async function BlogPost({
 
   return (
     <div className="flex min-h-screen flex-col">
-      <SiteHeader active="blog" />
+      <SiteHeader />
 
       <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-12">
         <p className="font-mono text-xs text-slate-500">
@@ -49,7 +49,7 @@ export default async function BlogPost({
         )}
 
         <div className="mt-6">
-          <BackToBlogLink />
+          <BackLink />
         </div>
 
         <div
@@ -58,7 +58,7 @@ export default async function BlogPost({
         />
 
         <div className="mt-10 border-t border-slate-200 pt-6">
-          <BackToBlogLink />
+          <BackLink />
         </div>
       </main>
 
