@@ -21,11 +21,39 @@ export function BlogShell({ posts, initialSlug = null }: BlogShellProps) {
   const [activeSlug, setActiveSlug] = useState<string | null>(initialSlug);
   const [isRailExpanded, setIsRailExpanded] = useState(false);
   const [enteredFromHome, setEnteredFromHome] = useState(false);
+  const [isExitingHome, setIsExitingHome] = useState(false);
 
   const suppressHoverUntilRef = useRef(0);
   const requireReenterRef = useRef(false);
+  const exitTimerRef = useRef<number | null>(null);
   const activeSlugRef = useRef<string | null>(initialSlug);
   activeSlugRef.current = activeSlug;
+
+  const clearHomeExitTimer = useCallback(() => {
+    if (exitTimerRef.current !== null) {
+      window.clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = null;
+    }
+  }, []);
+
+  const startHomeExitAnimation = useCallback(() => {
+    clearHomeExitTimer();
+    const canAnimate =
+      window.matchMedia("(min-width: 768px)").matches &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!canAnimate) {
+      setIsExitingHome(false);
+      return;
+    }
+    setIsExitingHome(true);
+    // Safety fallback in case animationend doesn't fire (e.g., viewport resize mid-flight).
+    exitTimerRef.current = window.setTimeout(() => {
+      setIsExitingHome(false);
+      exitTimerRef.current = null;
+    }, 1050);
+  }, [clearHomeExitTimer]);
+
+  useEffect(() => clearHomeExitTimer, [clearHomeExitTimer]);
 
   const activePost = useMemo(
     () => (activeSlug ? posts.find((p) => p.slug === activeSlug) ?? null : null),
@@ -40,8 +68,16 @@ export function BlogShell({ posts, initialSlug = null }: BlogShellProps) {
     const match = pathname.match(/^\/blog\/([^/]+)$/);
     const nextSlug = match ? decodeURIComponent(match[1]) : null;
     if (activeSlugRef.current !== nextSlug) {
-      setEnteredFromHome(activeSlugRef.current === null && nextSlug !== null);
+      const fromHome = activeSlugRef.current === null && nextSlug !== null;
+      setEnteredFromHome(fromHome);
       setIsRailExpanded(false);
+      if (fromHome) {
+        suppressHoverUntilRef.current = performance.now() + 980;
+        startHomeExitAnimation();
+      } else {
+        clearHomeExitTimer();
+        setIsExitingHome(false);
+      }
       setActiveSlug(nextSlug);
     }
     const matchedPost = nextSlug
@@ -50,7 +86,7 @@ export function BlogShell({ posts, initialSlug = null }: BlogShellProps) {
     document.title = matchedPost
       ? `${matchedPost.title} — rogerthat.dev`
       : "rogerthat.dev";
-  }, [pathname, posts]);
+  }, [pathname, posts, startHomeExitAnimation, clearHomeExitTimer]);
 
   // Allow Escape key to collapse an expanded rail.
   useEffect(() => {
@@ -67,13 +103,20 @@ export function BlogShell({ posts, initialSlug = null }: BlogShellProps) {
       const target = posts.find((p) => p.slug === slug);
       if (!target) return;
 
-      suppressHoverUntilRef.current = performance.now() + 450;
+      const fromHome = activeSlug === null;
+      suppressHoverUntilRef.current = performance.now() + (fromHome ? 980 : 450);
       requireReenterRef.current = true;
       setIsRailExpanded(false);
 
       if (slug === activeSlug) return;
 
-      setEnteredFromHome(activeSlug === null);
+      setEnteredFromHome(fromHome);
+      if (fromHome) {
+        startHomeExitAnimation();
+      } else {
+        clearHomeExitTimer();
+        setIsExitingHome(false);
+      }
       setActiveSlug(slug);
 
       const nextUrl = `/blog/${slug}`;
@@ -83,10 +126,12 @@ export function BlogShell({ posts, initialSlug = null }: BlogShellProps) {
       document.title = `${target.title} — rogerthat.dev`;
       window.scrollTo({ top: 0, behavior: "instant" });
     },
-    [activeSlug, posts],
+    [activeSlug, posts, startHomeExitAnimation, clearHomeExitTimer],
   );
 
   const resetToHome = useCallback(() => {
+    clearHomeExitTimer();
+    setIsExitingHome(false);
     suppressHoverUntilRef.current = performance.now() + 500;
     requireReenterRef.current = false;
     setIsRailExpanded(false);
@@ -104,7 +149,7 @@ export function BlogShell({ posts, initialSlug = null }: BlogShellProps) {
     }
     document.title = "rogerthat.dev";
     window.scrollTo({ top: 0, behavior: "instant" });
-  }, [activeSlug]);
+  }, [activeSlug, clearHomeExitTimer]);
 
   const tryExpandRail = useCallback(() => {
     if (!isArticleOpen) return;
@@ -137,7 +182,17 @@ export function BlogShell({ posts, initialSlug = null }: BlogShellProps) {
       <aside
         aria-label="Posts"
         onMouseLeave={handleRailLeave}
-        className={`fixed bottom-0 top-16 z-30 overflow-x-hidden overflow-y-auto transition-[left,width,background-color,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        onAnimationEnd={(e) => {
+          if (e.target === e.currentTarget && e.animationName === "railExitHome") {
+            clearHomeExitTimer();
+            setIsExitingHome(false);
+          }
+        }}
+        className={`fixed bottom-0 top-16 z-30 overflow-x-hidden overflow-y-auto ${
+          isExitingHome
+            ? "animate-rail-exit-home transition-none"
+            : "transition-[left,width,background-color,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+        } ${
           !isArticleOpen
             ? "left-0 w-full border-r border-transparent bg-transparent shadow-none md:left-[calc(50%-22rem)] md:w-[44rem]"
             : isRailExpanded
@@ -214,7 +269,9 @@ export function BlogShell({ posts, initialSlug = null }: BlogShellProps) {
                         className={`min-w-0 flex-1 text-[15px] leading-snug transition-[opacity,transform,color] ease-[cubic-bezier(0.22,1,0.36,1)] md:truncate ${
                           showTitles
                             ? "translate-x-0 opacity-100 delay-75 duration-300"
-                            : "pointer-events-none -translate-x-3 opacity-0 duration-200"
+                            : isExitingHome
+                              ? "pointer-events-none -translate-x-3 opacity-0 delay-[380ms] duration-200"
+                              : "pointer-events-none -translate-x-3 opacity-0 duration-200"
                         } ${
                           isArticleOpen && isActive
                             ? "font-semibold text-slate-900"
@@ -260,7 +317,7 @@ export function BlogShell({ posts, initialSlug = null }: BlogShellProps) {
 
           <div
             key={activePost.slug}
-            style={{ animationDelay: enteredFromHome ? "140ms" : "0ms" }}
+            style={{ animationDelay: enteredFromHome ? "540ms" : "0ms" }}
             className="animate-article-enter mx-auto w-full max-w-2xl px-6 py-12"
           >
             <time className="font-mono text-xs tabular-nums text-slate-500">
