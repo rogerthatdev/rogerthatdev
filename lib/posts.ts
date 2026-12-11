@@ -3,6 +3,7 @@ import path from "node:path";
 import matter from "gray-matter";
 import { marked } from "marked";
 import { parse as parseToml } from "smol-toml";
+import { formatIsoDate } from "@/lib/format";
 
 const POSTS_DIR = path.join(process.cwd(), "content", "posts");
 
@@ -10,24 +11,18 @@ export interface Post {
   slug: string;
   title: string;
   date: Date | null;
-  tags: string[];
   draft: boolean;
-  excerpt: string;
   contentHtml: string;
-  raw: string;
 }
 
 interface Frontmatter {
   title?: string;
   date?: string;
   draft?: boolean;
-  tags?: string[];
 }
 
-/** Converts the Hugo shortcodes used by older posts (`{{< figure >}}`,
- *  `{{< youtube >}}`) into plain HTML the markdown renderer understands.
- *  Image sources are resolved relative to `/posts/<slug>/`, matching where
- *  each post's images live under the `public` directory. */
+/** Converts Hugo shortcodes (`{{< figure >}}`, `{{< youtube >}}`) into HTML.
+ *  Image sources resolve relative to `/posts/<slug>/` under `public/`. */
 function resolveShortcodes(markdown: string, slug: string): string {
   return markdown
     .replace(/{{<\s*figure\s+([^>]*?)\s*>}}/g, (_match, attrs: string) => {
@@ -44,10 +39,7 @@ function resolveShortcodes(markdown: string, slug: string): string {
     );
 }
 
-/** Rewrites relative markdown link/image targets (e.g. `(products.csv)`) to
- *  point at `/posts/<slug>/...`, matching where each post's local assets
- *  live under the `public` directory. Absolute and protocol URLs are left
- *  untouched. */
+/** Rewrites relative markdown link/image targets to `/posts/<slug>/...`. */
 function resolveRelativeLinks(markdown: string, slug: string): string {
   return markdown.replace(
     /(!?\[[^\]]*]\()([^)\s]+)(\))/g,
@@ -56,31 +48,6 @@ function resolveRelativeLinks(markdown: string, slug: string): string {
       return `${pre}/posts/${slug}/${url}${post}`;
     },
   );
-}
-
-function extractExcerpt(markdown: string, maxLen = 220): string {
-  const firstParagraph = markdown
-    .split(/\n{2,}/)
-    .map((block) => block.trim())
-    .find(
-      (block) =>
-        block &&
-        !block.startsWith("#") &&
-        !block.startsWith("|") &&
-        !block.startsWith("{{<") &&
-        !block.startsWith("<"),
-    );
-
-  if (!firstParagraph) return "";
-
-  const plain = firstParagraph
-    .replace(/!\[[^\]]*]\([^)]*\)/g, "")
-    .replace(/\[([^\]]*)]\([^)]*\)/g, "$1")
-    .replace(/[*_`#]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  return plain.length > maxLen ? `${plain.slice(0, maxLen).trim()}…` : plain;
 }
 
 function loadPost(filename: string): Post {
@@ -98,11 +65,8 @@ function loadPost(filename: string): Post {
     slug,
     title: frontmatter.title ?? slug,
     date: frontmatter.date ? new Date(frontmatter.date) : null,
-    tags: frontmatter.tags ?? [],
     draft: frontmatter.draft ?? false,
-    excerpt: extractExcerpt(resolved),
     contentHtml: marked.parse(resolved, { async: false }) as string,
-    raw: content,
   };
 }
 
@@ -133,4 +97,14 @@ export async function getAllPostSlugs(): Promise<string[]> {
   return loadAllPosts()
     .filter((post) => !post.draft)
     .map((post) => post.slug);
+}
+
+export async function getSerializedPosts() {
+  const posts = await getAllPosts();
+  return posts.map((post) => ({
+    slug: post.slug,
+    title: post.title,
+    dateLabel: formatIsoDate(post.date),
+    contentHtml: post.contentHtml,
+  }));
 }
