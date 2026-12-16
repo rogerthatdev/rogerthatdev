@@ -1,24 +1,46 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SiteHeader } from "@/components/site-header";
+import type { SerializedPostMeta } from "@/lib/posts";
 
-export interface SerializedPost {
-  slug: string;
-  title: string;
-  dateLabel: string;
-  contentHtml: string;
-}
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 interface BlogShellProps {
-  posts: SerializedPost[];
-  initialSlug?: string | null;
+  posts: SerializedPostMeta[];
+  children: ReactNode;
 }
 
-export function BlogShell({ posts, initialSlug = null }: BlogShellProps) {
+interface PendingNav {
+  fromPathname: string;
+  targetSlug: string | null;
+}
+
+function isModifiedClick(e: MouseEvent<HTMLAnchorElement>): boolean {
+  return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0;
+}
+
+export function BlogShell({ posts, children }: BlogShellProps) {
   const pathname = usePathname();
-  const [activeSlug, setActiveSlug] = useState<string | null>(initialSlug);
+
+  const routeSlug = useMemo(() => {
+    const match = pathname.match(/^\/blog\/([^/]+)$/);
+    return match ? decodeURIComponent(match[1]) : null;
+  }, [pathname]);
+
+  const [pendingNav, setPendingNav] = useState<PendingNav | null>(null);
   const [isRailExpanded, setIsRailExpanded] = useState(false);
   const [enteredFromHome, setEnteredFromHome] = useState(false);
   const [isExitingHome, setIsExitingHome] = useState(false);
@@ -26,8 +48,29 @@ export function BlogShell({ posts, initialSlug = null }: BlogShellProps) {
   const suppressHoverUntilRef = useRef(0);
   const requireReenterRef = useRef(false);
   const exitTimerRef = useRef<number | null>(null);
-  const activeSlugRef = useRef<string | null>(initialSlug);
-  activeSlugRef.current = activeSlug;
+  const prevRouteSlugRef = useRef<string | null>(routeSlug);
+  const handledTransitionToSlugRef = useRef<string | null | undefined>(
+    undefined,
+  );
+
+  const activePending =
+    pendingNav && pendingNav.fromPathname === pathname ? pendingNav : null;
+  const activeSlug = activePending ? activePending.targetSlug : routeSlug;
+
+  const routePost = useMemo(
+    () => (routeSlug ? posts.find((p) => p.slug === routeSlug) ?? null : null),
+    [routeSlug, posts],
+  );
+  const activePost = useMemo(
+    () =>
+      activeSlug ? posts.find((p) => p.slug === activeSlug) ?? null : null,
+    [activeSlug, posts],
+  );
+
+  const isArticleOpen = activePost !== null;
+  const showTitles = !isArticleOpen || isRailExpanded;
+  const isFallbackRoute =
+    pathname !== "/" && routePost === null && activePending === null;
 
   const clearHomeExitTimer = useCallback(() => {
     if (exitTimerRef.current !== null) {
@@ -55,38 +98,33 @@ export function BlogShell({ posts, initialSlug = null }: BlogShellProps) {
 
   useEffect(() => clearHomeExitTimer, [clearHomeExitTimer]);
 
-  const activePost = useMemo(
-    () => (activeSlug ? posts.find((p) => p.slug === activeSlug) ?? null : null),
-    [activeSlug, posts],
-  );
+  // Clear pending optimistic navigation and sync rail state on Back/Forward navigation.
+  useIsomorphicLayoutEffect(() => {
+    setPendingNav(null);
 
-  const isArticleOpen = activePost !== null;
-  const showTitles = !isArticleOpen || isRailExpanded;
+    const prevSlug = prevRouteSlugRef.current;
+    prevRouteSlugRef.current = routeSlug;
 
-  // Keep state synced with browser Back/Forward navigation.
-  useEffect(() => {
-    const match = pathname.match(/^\/blog\/([^/]+)$/);
-    const nextSlug = match ? decodeURIComponent(match[1]) : null;
-    if (activeSlugRef.current !== nextSlug) {
-      const fromHome = activeSlugRef.current === null && nextSlug !== null;
-      setEnteredFromHome(fromHome);
-      setIsRailExpanded(false);
-      if (fromHome) {
-        suppressHoverUntilRef.current = performance.now() + 980;
-        startHomeExitAnimation();
-      } else {
-        clearHomeExitTimer();
-        setIsExitingHome(false);
-      }
-      setActiveSlug(nextSlug);
+    if (prevSlug === routeSlug) return;
+
+    if (handledTransitionToSlugRef.current === routeSlug) {
+      handledTransitionToSlugRef.current = undefined;
+      return;
     }
-    const matchedPost = nextSlug
-      ? posts.find((p) => p.slug === nextSlug)
-      : null;
-    document.title = matchedPost
-      ? `${matchedPost.title} — rogerthat.dev`
-      : "rogerthat.dev";
-  }, [pathname, posts, startHomeExitAnimation, clearHomeExitTimer]);
+    handledTransitionToSlugRef.current = undefined;
+
+    const fromHome = prevSlug === null && routeSlug !== null;
+    setEnteredFromHome(fromHome);
+    setIsRailExpanded(false);
+
+    if (fromHome) {
+      suppressHoverUntilRef.current = performance.now() + 980;
+      startHomeExitAnimation();
+    } else {
+      clearHomeExitTimer();
+      setIsExitingHome(false);
+    }
+  }, [pathname, routeSlug, startHomeExitAnimation, clearHomeExitTimer]);
 
   // Allow Escape key to collapse an expanded rail.
   useEffect(() => {
@@ -98,18 +136,21 @@ export function BlogShell({ posts, initialSlug = null }: BlogShellProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isRailExpanded]);
 
-  const selectPost = useCallback(
-    (slug: string) => {
-      const target = posts.find((p) => p.slug === slug);
-      if (!target) return;
+  const handlePostClick = useCallback(
+    (e: MouseEvent<HTMLAnchorElement>, slug: string) => {
+      if (isModifiedClick(e)) return;
 
       const fromHome = activeSlug === null;
       suppressHoverUntilRef.current = performance.now() + (fromHome ? 980 : 450);
       requireReenterRef.current = true;
       setIsRailExpanded(false);
 
-      if (slug === activeSlug) return;
+      if (slug === activeSlug) {
+        e.preventDefault();
+        return;
+      }
 
+      handledTransitionToSlugRef.current = slug;
       setEnteredFromHome(fromHome);
       if (fromHome) {
         startHomeExitAnimation();
@@ -117,39 +158,33 @@ export function BlogShell({ posts, initialSlug = null }: BlogShellProps) {
         clearHomeExitTimer();
         setIsExitingHome(false);
       }
-      setActiveSlug(slug);
-
-      const nextUrl = `/blog/${slug}`;
-      if (window.location.pathname !== nextUrl) {
-        window.history.pushState(null, "", nextUrl);
-      }
-      document.title = `${target.title} — rogerthat.dev`;
-      window.scrollTo({ top: 0, behavior: "instant" });
+      setPendingNav({ fromPathname: pathname, targetSlug: slug });
     },
-    [activeSlug, posts, startHomeExitAnimation, clearHomeExitTimer],
+    [activeSlug, pathname, startHomeExitAnimation, clearHomeExitTimer],
   );
 
-  const resetToHome = useCallback(() => {
-    clearHomeExitTimer();
-    setIsExitingHome(false);
-    suppressHoverUntilRef.current = performance.now() + 500;
-    requireReenterRef.current = false;
-    setIsRailExpanded(false);
+  const handleHomeClick = useCallback(
+    (e: MouseEvent<HTMLAnchorElement>) => {
+      if (isModifiedClick(e)) return;
 
-    if (activeSlug === null) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
+      clearHomeExitTimer();
+      setIsExitingHome(false);
+      suppressHoverUntilRef.current = performance.now() + 500;
+      requireReenterRef.current = false;
+      setIsRailExpanded(false);
 
-    setEnteredFromHome(false);
-    setActiveSlug(null);
+      if (activeSlug === null && pathname === "/") {
+        e.preventDefault();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
 
-    if (window.location.pathname !== "/") {
-      window.history.pushState(null, "", "/");
-    }
-    document.title = "rogerthat.dev";
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }, [activeSlug, clearHomeExitTimer]);
+      handledTransitionToSlugRef.current = null;
+      setEnteredFromHome(false);
+      setPendingNav({ fromPathname: pathname, targetSlug: null });
+    },
+    [activeSlug, pathname, clearHomeExitTimer],
+  );
 
   const tryExpandRail = useCallback(() => {
     if (!isArticleOpen) return;
@@ -174,16 +209,28 @@ export function BlogShell({ posts, initialSlug = null }: BlogShellProps) {
     setIsRailExpanded(false);
   }, []);
 
+  if (isFallbackRoute) {
+    return (
+      <div className="min-h-screen bg-white text-slate-900">
+        <SiteHeader onHomeClick={handleHomeClick} />
+        <main className="pt-16">{children}</main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-white text-slate-900">
-      <SiteHeader onReset={resetToHome} />
+      <SiteHeader onHomeClick={handleHomeClick} />
 
       {/* Sliding post list -> collapsed dates left pane -> hover-expanded navigation */}
       <aside
         aria-label="Posts"
         onMouseLeave={handleRailLeave}
         onAnimationEnd={(e) => {
-          if (e.target === e.currentTarget && e.animationName === "railExitHome") {
+          if (
+            e.target === e.currentTarget &&
+            e.animationName === "railExitHome"
+          ) {
             clearHomeExitTimer();
             setIsExitingHome(false);
           }
@@ -226,23 +273,11 @@ export function BlogShell({ posts, initialSlug = null }: BlogShellProps) {
                     key={post.slug}
                     onMouseEnter={() => handleItemEnter(post.slug)}
                   >
-                    <a
+                    <Link
                       href={`/blog/${post.slug}`}
                       title={post.title}
                       aria-current={isActive ? "page" : undefined}
-                      onClick={(e) => {
-                        if (
-                          e.metaKey ||
-                          e.ctrlKey ||
-                          e.shiftKey ||
-                          e.altKey ||
-                          e.button !== 0
-                        ) {
-                          return;
-                        }
-                        e.preventDefault();
-                        selectPost(post.slug);
-                      }}
+                      onClick={(e) => handlePostClick(e, post.slug)}
                       className="group relative flex flex-col gap-1 py-3.5 focus:outline-none md:flex-row md:items-baseline md:gap-5"
                     >
                       <span
@@ -280,7 +315,7 @@ export function BlogShell({ posts, initialSlug = null }: BlogShellProps) {
                       >
                         {post.title}
                       </span>
-                    </a>
+                    </Link>
                   </li>
                 );
               })}
@@ -290,18 +325,18 @@ export function BlogShell({ posts, initialSlug = null }: BlogShellProps) {
       </aside>
 
       {/* Main article reading stage */}
-      {activePost && (
+      {isArticleOpen && routePost && (
         <main className="pt-16 md:pl-[8.75rem]">
           {/* Compact horizontal date bar on small screens where side pane is hidden */}
           <div className="border-b border-slate-200 px-6 py-3 md:hidden">
             <div className="flex items-center gap-4 overflow-x-auto font-mono text-xs">
               {posts.map((post) => {
-                const isActive = post.slug === activePost.slug;
+                const isActive = post.slug === activeSlug;
                 return (
-                  <button
+                  <Link
                     key={post.slug}
-                    type="button"
-                    onClick={() => selectPost(post.slug)}
+                    href={`/blog/${post.slug}`}
+                    onClick={(e) => handlePostClick(e, post.slug)}
                     className={`shrink-0 tabular-nums transition-colors ${
                       isActive
                         ? "font-semibold text-slate-900 underline underline-offset-4"
@@ -309,37 +344,34 @@ export function BlogShell({ posts, initialSlug = null }: BlogShellProps) {
                     }`}
                   >
                     {post.dateLabel}
-                  </button>
+                  </Link>
                 );
               })}
             </div>
           </div>
 
           <div
-            key={activePost.slug}
+            key={routePost.slug}
             style={{ animationDelay: enteredFromHome ? "540ms" : "0ms" }}
             className="animate-article-enter mx-auto w-full max-w-2xl px-6 py-12"
           >
             <time className="font-mono text-xs tabular-nums text-slate-500">
-              {activePost.dateLabel}
+              {routePost.dateLabel}
             </time>
             <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
-              {activePost.title}
+              {routePost.title}
             </h1>
 
-            <article
-              className="prose prose-slate mt-10 max-w-none border-t border-slate-200 pt-10 prose-headings:font-bold prose-headings:text-slate-900 prose-a:text-slate-900"
-              dangerouslySetInnerHTML={{ __html: activePost.contentHtml }}
-            />
+            {children}
 
             <div className="mt-12 border-t border-slate-200 pt-6">
-              <button
-                type="button"
-                onClick={resetToHome}
+              <Link
+                href="/"
+                onClick={handleHomeClick}
                 className="inline-flex items-center gap-2 font-mono text-xs text-slate-500 hover:text-slate-900"
               >
                 <span aria-hidden>←</span> all posts
-              </button>
+              </Link>
             </div>
           </div>
         </main>

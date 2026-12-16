@@ -1,5 +1,6 @@
 "use client";
 
+import type { MouseEvent } from "react";
 import Link from "next/link";
 
 const ROLE_WORDS = [
@@ -15,20 +16,17 @@ const SOCIAL_LINKS = {
   linkedin: "https://www.linkedin.com/in/rogermartinez/",
 } as const;
 
-export function SiteHeader({ onReset }: { onReset?: () => void }) {
+export function SiteHeader({
+  onHomeClick,
+}: {
+  onHomeClick?: (e: MouseEvent<HTMLAnchorElement>) => void;
+}) {
   return (
     <header className="fixed inset-x-0 top-0 z-40 h-16 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
       <div className="mx-auto flex h-full w-full max-w-[44rem] items-center justify-between gap-4 px-6">
         <Link
           href="/"
-          onClick={(e) => {
-            if (!onReset) return;
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
-              return;
-            }
-            e.preventDefault();
-            onReset();
-          }}
+          onClick={onHomeClick}
           className="flex shrink-0 items-center gap-2 focus:outline-none"
         >
           <span className="font-mono text-lg font-semibold text-slate-900">

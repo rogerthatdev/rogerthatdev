@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BlogShell } from "@/components/blog-shell";
-import {
-  getAllPostSlugs,
-  getPostBySlug,
-  getSerializedPosts,
-} from "@/lib/posts";
+import { getAllPostSlugs, getPostBySlug } from "@/lib/posts";
+
+const ARTICLE_PROSE_CLASS =
+  "prose prose-slate mt-10 max-w-none border-t border-slate-200 pt-10 prose-headings:font-bold prose-headings:text-slate-900 prose-a:text-slate-900";
 
 export async function generateStaticParams() {
   const slugs = await getAllPostSlugs();
@@ -30,9 +28,25 @@ export default async function BlogPost({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const posts = await getSerializedPosts();
+  const post = await getPostBySlug(slug);
 
-  if (!posts.some((post) => post.slug === slug)) notFound();
+  if (!post) notFound();
 
-  return <BlogShell posts={posts} initialSlug={slug} />;
+  if (post.format === "mdx") {
+    const { default: MdxContent } = await import(
+      `@/content/posts/${post.slug}.mdx`
+    );
+    return (
+      <article className={ARTICLE_PROSE_CLASS}>
+        <MdxContent />
+      </article>
+    );
+  }
+
+  return (
+    <article
+      className={ARTICLE_PROSE_CLASS}
+      dangerouslySetInnerHTML={{ __html: post.contentHtml ?? "" }}
+    />
+  );
 }

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Hanken_Grotesk, JetBrains_Mono } from "next/font/google";
+import { BlogShell } from "@/components/blog-shell";
+import { getSerializedPostMetas } from "@/lib/posts";
 import "./globals.css";
 
 const sans = Hanken_Grotesk({
@@ -20,15 +22,17 @@ export const metadata: Metadata = {
     "Developer Relations Engineer for Firebase and Google Cloud",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const posts = await getSerializedPostMetas();
+
   return (
     <html lang="en">
       <body className={`${sans.variable} ${mono.variable} antialiased`}>
-        {children}
+        <BlogShell posts={posts}>{children}</BlogShell>
       </body>
     </html>
   );
