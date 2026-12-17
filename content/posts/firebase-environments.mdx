@@ -5,6 +5,8 @@ title = 'Environments in Firebase: From Prototype to Production'
 tags = ["firebase", "101", "app deployment"]
 +++
 
+import { PipelineStepper } from "@/components/interactive";
+
 These days, anyone can be a builder. With agentic AI assistants and app platforms like Firebase, it’s easy to go from prototype to deployment in no time at all. But if you want your million-dollar app idea to someday scale in a secure way, you’ll eventually need to think about how you’re going to separate your live production environments from your prototyping and development resources.
 
 ### One app and two projects (at least)
@@ -30,12 +32,54 @@ Just as your prod and pre-prod environments are strictly separated into isolated
 
 A deployment pipeline can be very complex and sophisticated depending on the application code it’s meant to deploy. For a mature engineering team, a deployment pipeline will include automated testing and checks that submitted code must pass. Processes like these are managed by CI/CD solutions like GitHub Actions, BuildKite, or Cloud Build. Even for smaller teams or single-builder projects it’s a good idea to have a pipeline in place, even a simple one. For example, Firebase App Hosting supports GitHub integration that automatically deploys every time you push a commit to a specific branch, so at the very least, you can have a pipeline like this:
 
-* Build a new feature in branch `feature-a`  
-* Submit pull request to `main` branch  
-* Pull request triggers the deployment pipeline that runs through tests  
-* When all tests pass, Firebase App Hosting on the staging project deploys to a URL  
-* Pull request reviewer reviews code and staged deployment  
-* Pull request is approved and change is merged to `main`
+<PipelineStepper
+  autoLoop
+  ariaLabel="Single-repo deployment pipeline from feature branch to production"
+  steps={[
+    {
+      label: "feature-a",
+      title: "Build in feature-a",
+      context: "local",
+      description:
+        "Develop the new feature on an isolated branch so main stays clean and deployable.",
+    },
+    {
+      label: "open PR",
+      title: "Submit PR to main",
+      context: "GitHub",
+      description:
+        "Open a pull request proposing to merge feature-a into main rather than pushing directly.",
+    },
+    {
+      label: "tests",
+      title: "Run pipeline checks",
+      context: "CI",
+      description:
+        "The pull request automatically triggers your build and automated test suite.",
+    },
+    {
+      label: "staging",
+      title: "Deploy to staging",
+      context: "pre-prod project",
+      description:
+        "When tests pass, Firebase App Hosting deploys the branch on your staging project to a live URL.",
+    },
+    {
+      label: "review",
+      title: "Review code & staging",
+      context: "pre-prod project",
+      description:
+        "A reviewer checks both the code diff and the live staged deployment before signing off.",
+    },
+    {
+      label: "main",
+      title: "Approve & merge to main",
+      context: "prod project",
+      description:
+        "Merging into main automatically rolls the verified change out to your production Firebase project.",
+    },
+  ]}
+/>
 
 This is by no means a robust, sophisticated, or even adequate deployment pipeline, but for a single-person project it’s a good place to start. It could take some effort to configure and set up securely, but it’s something you can expand and improve as you develop your application.
 
