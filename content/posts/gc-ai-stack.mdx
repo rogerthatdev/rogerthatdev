@@ -1,0 +1,145 @@
++++
+date = '2026-03-19T07:35:14-0700'
+draft = false
+title = 'AI Tech Stack on Google Cloud'
+tags = ["ai", "reference", "Google Cloud"]
++++
+
+import { LayeredStack } from "@/components/interactive";
+
+This is a great video by [IBM Technology](https://www.youtube.com/watch?v=RRKwmeyIc24) that breaks down the AI stack into **5 layers**: 
+
+<div className="not-prose my-6 aspect-video overflow-hidden rounded-lg">
+  <iframe
+    className="h-full w-full"
+    src="https://www.youtube.com/embed/RRKwmeyIc24"
+    title="YouTube video"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+    allowFullScreen
+  />
+</div>
+
+Google Cloud is a big ol' platform that be used to develop and build out any layer in the stack. It can get complex, so I want to write up a series of posts that talks about each layer as it applies to Google Cloud. 
+
+For now, here's a reference stack with what I have planned. 
+
+<LayeredStack
+  defaultLayer="data"
+  ariaLabel="5-layer AI tech stack on Google Cloud"
+  layers={[
+    {
+      id: "application",
+      name: "Application",
+      description: "User-facing interfaces, APIs, and serverless app hosting.",
+      items: [
+        {
+          name: "Cloud Run",
+          link: {
+            label: "AI solutions on Cloud Run",
+            href: "https://docs.cloud.google.com/run/docs/ai/overview",
+          },
+          meta: "post: soon",
+        },
+        {
+          name: "Firebase",
+          link: {
+            label: "Gemini in Firebase",
+            href: "https://firebase.google.com/docs/ai-assistance/gemini-in-firebase",
+          },
+          meta: {
+            prefix: "post:",
+            label: "Environments in Firebase",
+            href: "/blog/firebase-environments",
+          },
+        },
+      ],
+    },
+    {
+      id: "orchestration",
+      name: "Orchestration",
+      description:
+        "Chaining models, tools, evaluation steps, and repeatable workflows.",
+      items: [
+        {
+          name: "Vertex AI",
+          link: {
+            label: "Introduction to Vertex AI Pipelines",
+            href: "https://docs.cloud.google.com/vertex-ai/docs/pipelines/introduction",
+          },
+          meta: {
+            prefix: "post:",
+            label: "ADC for Agent Platform",
+            href: "/blog/adc-for-agent-platform",
+          },
+        },
+      ],
+    },
+    {
+      id: "data",
+      name: "Data",
+      description:
+        "Operational databases, embeddings, vector indexes, and analytics.",
+      items: [
+        {
+          name: "AlloyDB",
+          link: {
+            label: "What is AlloyDB AI?",
+            href: "https://docs.cloud.google.com/alloydb/docs/ai/what-is-alloydb-ai",
+          },
+          meta: {
+            prefix: "post:",
+            label: "First Vector DB with AlloyDB",
+            href: "/blog/alloydb-vector-db",
+          },
+        },
+        {
+          name: "BigQuery",
+          link: {
+            label: "Introduction to AI in BigQuery",
+            href: "https://docs.cloud.google.com/bigquery/docs/ai-introduction",
+          },
+          meta: "post: soon",
+        },
+      ],
+    },
+    {
+      id: "model",
+      name: "Model",
+      description:
+        "Foundation models, open weights, tuning, and managed endpoints.",
+      items: [
+        {
+          name: "Vertex AI",
+          link: {
+            label: "Overview of Model Garden",
+            href: "https://docs.cloud.google.com/vertex-ai/generative-ai/docs/model-garden/explore-models",
+          },
+          meta: "post: soon",
+        },
+      ],
+    },
+    {
+      id: "infrastructure",
+      name: "Infrastructure",
+      description: "GPUs, TPUs, and accelerator-optimized clusters.",
+      items: [
+        {
+          name: "Compute Engine (GCE)",
+          link: {
+            label: "Create a Deep Learning VM",
+            href: "https://docs.cloud.google.com/deep-learning-vm/docs/create-vm-instance-console",
+          },
+          meta: "post: soon",
+        },
+        {
+          name: "Kubernetes Engine (GKE)",
+          link: {
+            label: "AI/ML workloads on GKE",
+            href: "https://docs.cloud.google.com/compute/docs/accelerator-optimized-machines",
+          },
+          meta: "post: soon",
+        },
+      ],
+    },
+  ]}
+/>
