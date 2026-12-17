@@ -5,6 +5,14 @@ export {
   type DirectoryTreeProps,
 } from "./directory-tree";
 export {
+  LayeredStack,
+  type LayeredStackProps,
+  type StackItemLink,
+  type StackItemMetaLink,
+  type StackLayer,
+  type StackLayerItem,
+} from "./layered-stack";
+export {
   PipelineStepper,
   type PipelineStep,
   type PipelineStepperProps,
